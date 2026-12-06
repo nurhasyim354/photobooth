@@ -1,0 +1,13 @@
+{
+  "name": "photobooth",
+  "private": true,
+  "packageManager": "pnpm@9.15.9",
+  "scripts": {
+    "postinstall": "pnpm --filter @photobooth/template-schema build && pnpm --filter @photobooth/renderer build",
+    "build": "pnpm -r --filter ./packages/* build && pnpm --filter @photobooth/api build && pnpm --filter @photobooth/web build && pnpm --filter @photobooth/print-station build",
+    "dev": "pnpm -r --parallel --filter @photobooth/api --filter @photobooth/web --filter @photobooth/print-station dev",
+    "test": "pnpm -r --filter ./packages/* --filter @photobooth/print-station --filter @photobooth/api test",
+    "db:migrate": "pnpm --filter @photobooth/api db:migrate",
+    "db:seed": "pnpm --filter @photobooth/api db:seed"
+  }
+}

@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: photobooth
+      POSTGRES_PASSWORD: photobooth
+      POSTGRES_DB: photobooth
+    ports:
+      - "5433:5432"
+    volumes:
+      - photobooth_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U photobooth -d photobooth"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+volumes:
+  photobooth_pg:

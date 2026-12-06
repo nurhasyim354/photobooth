@@ -1,0 +1,268 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  owner
+  project_admin
+  client
+  guest
+  booth_operator
+}
+
+enum GrantRole {
+  client
+  guest
+  booth_operator
+}
+
+enum ProjectStatus {
+  draft
+  live
+  closed
+  archived
+}
+
+enum TemplateStatus {
+  active
+  archived
+}
+
+enum DeviceStatus {
+  active
+  disabled
+}
+
+enum SessionStatus {
+  created
+  countdown
+  capturing
+  captured
+  review
+  rendering
+  ready
+  failed
+  cancelled
+}
+
+model Organization {
+  id        String        @id @db.Uuid
+  name      String
+  slug      String        @unique
+  createdAt DateTime      @default(now()) @map("created_at")
+  users     User[]
+  projects  Project[]
+  templates Template[]
+  devices   BoothDevice[]
+  sessions  Session[]
+
+  @@map("organizations")
+}
+
+model User {
+  id             String               @id @db.Uuid
+  organizationId String               @map("organization_id") @db.Uuid
+  email          String
+  name           String
+  passwordHash   String               @map("password_hash")
+  role           UserRole
+  disabledAt     DateTime?            @map("disabled_at")
+  createdAt      DateTime             @default(now()) @map("created_at")
+  updatedAt      DateTime             @updatedAt @map("updated_at")
+  organization   Organization         @relation(fields: [organizationId], references: [id])
+  refreshTokens  RefreshToken[]
+  resetTokens    PasswordResetToken[]
+  grants         ProjectGrant[]       @relation("grant_user")
+  invitedGrants  ProjectGrant[]       @relation("grant_inviter")
+  projects       Project[]
+
+  @@unique([organizationId, email])
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}
+
+model PasswordResetToken {
+  id        String    @id @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_reset_tokens")
+}
+
+model Project {
+  id                        String         @id @db.Uuid
+  organizationId            String         @map("organization_id") @db.Uuid
+  name                      String
+  slug                      String
+  venue                     String?
+  eventStartsAt             DateTime?      @map("event_starts_at")
+  eventEndsAt               DateTime?      @map("event_ends_at")
+  status                    ProjectStatus  @default(draft)
+  templateVersionId         String?        @map("template_version_id") @db.Uuid
+  countdownSecondsOverride  Int?           @map("countdown_seconds_override")
+  allowRetakeOverride       Boolean?       @map("allow_retake_override")
+  createdById               String         @map("created_by") @db.Uuid
+  createdAt                 DateTime       @default(now()) @map("created_at")
+  updatedAt                 DateTime       @updatedAt @map("updated_at")
+  deletedAt                 DateTime?      @map("deleted_at")
+  organization              Organization   @relation(fields: [organizationId], references: [id])
+  createdBy                 User           @relation(fields: [createdById], references: [id])
+  templateVersion           TemplateVersion? @relation(fields: [templateVersionId], references: [id])
+  grants                    ProjectGrant[]
+  deviceLinks               BoothDeviceProject[]
+  sessions                  Session[]
+
+  @@unique([organizationId, slug])
+  @@map("projects")
+}
+
+model ProjectGrant {
+  id        String    @id @db.Uuid
+  projectId String    @map("project_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  role      GrantRole
+  invitedById String  @map("invited_by") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at")
+  revokedAt DateTime? @map("revoked_at")
+  project   Project   @relation(fields: [projectId], references: [id])
+  user      User      @relation("grant_user", fields: [userId], references: [id])
+  invitedBy User      @relation("grant_inviter", fields: [invitedById], references: [id])
+
+  @@map("project_grants")
+}
+
+model Template {
+  id               String            @id @db.Uuid
+  organizationId   String            @map("organization_id") @db.Uuid
+  name             String
+  status           TemplateStatus    @default(active)
+  currentVersionId String?           @unique @map("current_version_id") @db.Uuid
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+  deletedAt        DateTime?         @map("deleted_at")
+  organization     Organization      @relation(fields: [organizationId], references: [id])
+  currentVersion   TemplateVersion?  @relation("current_version", fields: [currentVersionId], references: [id])
+  versions         TemplateVersion[] @relation("template_versions")
+
+  @@map("templates")
+}
+
+model TemplateVersion {
+  id            String     @id @db.Uuid
+  templateId    String     @map("template_id") @db.Uuid
+  version       Int
+  definition    Json
+  overlayKey    String?    @map("overlay_key")
+  backgroundKey String?    @map("background_key")
+  previewKey    String?    @map("preview_key")
+  createdById   String     @map("created_by") @db.Uuid
+  createdAt     DateTime   @default(now()) @map("created_at")
+  template      Template   @relation("template_versions", fields: [templateId], references: [id])
+  currentOf     Template?  @relation("current_version")
+  projects      Project[]
+  sessions      Session[]
+
+  @@unique([templateId, version])
+  @@map("template_versions")
+}
+
+model BoothDevice {
+  id             String               @id @db.Uuid
+  organizationId String               @map("organization_id") @db.Uuid
+  name           String
+  apiKeyHash     String               @map("api_key_hash")
+  status         DeviceStatus         @default(active)
+  lastSeenAt     DateTime?            @map("last_seen_at")
+  createdAt      DateTime             @default(now()) @map("created_at")
+  organization   Organization         @relation(fields: [organizationId], references: [id])
+  projects       BoothDeviceProject[]
+  sessions       Session[]
+
+  @@map("booth_devices")
+}
+
+model BoothDeviceProject {
+  deviceId  String      @map("device_id") @db.Uuid
+  projectId String      @map("project_id") @db.Uuid
+  device    BoothDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([deviceId, projectId])
+  @@map("booth_device_projects")
+}
+
+model Session {
+  id                String         @id @db.Uuid
+  organizationId    String         @map("organization_id") @db.Uuid
+  projectId         String         @map("project_id") @db.Uuid
+  deviceId          String         @map("device_id") @db.Uuid
+  operatorUserId    String?        @map("operator_user_id") @db.Uuid
+  templateVersionId String         @map("template_version_id") @db.Uuid
+  templateSnapshot  Json           @map("template_snapshot")
+  status            SessionStatus  @default(created)
+  shotCount         Int            @map("shot_count")
+  publicCode        String         @unique @map("public_code")
+  hiddenAt          DateTime?      @map("hidden_at")
+  failureCode       String?        @map("failure_code")
+  startedAt         DateTime       @default(now()) @map("started_at")
+  completedAt       DateTime?      @map("completed_at")
+  createdAt         DateTime       @default(now()) @map("created_at")
+  organization      Organization   @relation(fields: [organizationId], references: [id])
+  project           Project        @relation(fields: [projectId], references: [id])
+  device            BoothDevice    @relation(fields: [deviceId], references: [id])
+  templateVersion   TemplateVersion @relation(fields: [templateVersionId], references: [id])
+  captures          Capture[]
+  render            RenderOutput?
+
+  @@map("sessions")
+}
+
+model Capture {
+  id        String   @id @db.Uuid
+  sessionId String   @map("session_id") @db.Uuid
+  shotIndex Int      @map("shot_index")
+  attempt   Int
+  selected  Boolean  @default(true)
+  objectKey String   @map("object_key")
+  width     Int
+  height    Int
+  bytes     Int
+  createdAt DateTime @default(now()) @map("created_at")
+  session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@map("captures")
+}
+
+model RenderOutput {
+  id        String   @id @db.Uuid
+  sessionId String   @unique @map("session_id") @db.Uuid
+  objectKey String   @map("object_key")
+  thumbKey  String   @map("thumb_key")
+  width     Int
+  height    Int
+  bytes     Int
+  createdAt DateTime @default(now()) @map("created_at")
+  session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@map("render_outputs")
+}

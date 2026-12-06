@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.next/
+.env
+.env.local
+media/
+coverage/
+*.tsbuildinfo
+apps/print-station/data/
+.DS_Store

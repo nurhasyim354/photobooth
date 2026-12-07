@@ -1,6 +1,6 @@
 import { Module } from "@nestjs/common";
 import { AuthModule } from "./auth/auth.module";
-import { BoothController, DevicesController } from "./booth/booth.controller";
+import { BoothController, BoothProjectsController, DevicesController } from "./booth/booth.controller";
 import { BoothService } from "./booth/booth.service";
 import { DeviceGuard } from "./booth/device.guard";
 import { HealthController } from "./health/health.controller";
@@ -20,6 +20,7 @@ import { UsersController } from "./users/users.controller";
     UsersController,
     MediaController,
     DevicesController,
+    BoothProjectsController,
     BoothController,
     GalleryController,
     PublicSessionController,

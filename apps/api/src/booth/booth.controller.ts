@@ -36,6 +36,17 @@ export class DevicesController {
   }
 }
 
+@Controller("booth")
+@UseGuards(DeviceGuard)
+export class BoothProjectsController {
+  constructor(private readonly booth: BoothService) {}
+
+  @Get("projects")
+  projects(@CurrentDevice() device: BoothDevice) {
+    return this.booth.listBoundProjects(device);
+  }
+}
+
 @Controller("booth/sessions")
 @UseGuards(DeviceGuard)
 export class BoothController {

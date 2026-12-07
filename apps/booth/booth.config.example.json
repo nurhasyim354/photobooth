@@ -1,0 +1,8 @@
+{
+  "apiBaseUrl": "http://127.0.0.1:4000",
+  "deviceApiKey": "",
+  "webBoothUrl": "http://127.0.0.1:3000/booth",
+  "cameraAgentUrl": "http://127.0.0.1:4777",
+  "cameraAgentExe": "",
+  "printStation": null
+}

@@ -1,0 +1,11 @@
+{
+  "profiles": {
+    "Photobooth.CameraAgent": {
+      "commandName": "Project",
+      "applicationUrl": "http://127.0.0.1:4777",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Production"
+      }
+    }
+  }
+}

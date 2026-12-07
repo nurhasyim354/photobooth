@@ -117,11 +117,28 @@ export class BoothService {
         publicCode: nanoid(21),
       },
     });
+    const version = link.project.templateVersion;
     return {
       session,
       snapshot: definition,
       downloadUrl: this.downloadUrl(session.publicCode),
+      countdownSeconds: link.project.countdownSecondsOverride ?? definition.session.countdownSeconds,
+      allowRetake: link.project.allowRetakeOverride ?? definition.session.allowRetake,
+      assets: {
+        overlayUrl: version.overlayKey ? this.media.sign(version.overlayKey) : null,
+        backgroundUrl: version.backgroundKey ? this.media.sign(version.backgroundKey) : null,
+      },
     };
+  }
+
+  async listBoundProjects(device: BoothDevice) {
+    const links = await this.prisma.boothDeviceProject.findMany({
+      where: { deviceId: device.id, project: { status: "live", deletedAt: null } },
+      include: { project: true },
+    });
+    return links
+      .map((link) => ({ id: link.project.id, name: link.project.name, venue: link.project.venue }))
+      .sort((a, b) => a.name.localeCompare(b.name, "id"));
   }
 
   async addCapture(device: BoothDevice, sessionId: string, shotIndexRaw: string, attemptRaw: string, file?: Express.Multer.File) {
